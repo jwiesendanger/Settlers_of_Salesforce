@@ -768,6 +768,7 @@ svg#trade-svg.picking .tm-town .tm-halo{opacity:.55}
         <input type="search" id="bs-q" placeholder="Search work items: words in the task name or description" autocomplete="off" spellcheck="false" aria-label="Search text"></label>
       <select id="bs-who" aria-label="Whose tasks"><option value="">All team members</option></select>
       <select id="bs-state" aria-label="Task status"><option value="open">Open</option><option value="done">Completed</option><option value="all">Open and completed</option></select>
+      <select id="bs-when" aria-label="Time period"><option value="">All time</option><option value="today">Today</option><option value="week">This week</option><option value="2w">Past two weeks</option><option value="month">Past month</option></select>
     </div>
     <div class="bs-meta" id="bs-meta" aria-live="polite"></div>
     <ol class="bs-hits" id="bs-hits"></ol>
@@ -1804,6 +1805,19 @@ async function load(fresh){
 $("refresh").addEventListener("click", () => load(true));
 
 /* ---------- search: live Asana search across task names and descriptions ---------- */
+const bsWhen = $("bs-when");
+try { bsWhen.value = localStorage.getItem("settlers-bs-when") || ""; } catch(e){}
+/* the start of the chosen period, in the viewer's own time zone */
+function bsSince(){
+  const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  switch (bsWhen.value){
+    case "today": return mid;
+    case "week": return new Date(mid.getFullYear(), mid.getMonth(), mid.getDate() - ((mid.getDay() + 6) % 7));
+    case "2w": return new Date(mid.getFullYear(), mid.getMonth(), mid.getDate() - 14);
+    case "month": return new Date(mid.getFullYear(), mid.getMonth() - 1, mid.getDate());
+    default: return null;
+  }
+}
 const bsQ = $("bs-q"), bsWho = $("bs-who"), bsState = $("bs-state"), bsMeta = $("bs-meta"), bsHits = $("bs-hits");
 let bsSeq = 0, bsTimer = 0;
 const bsEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -1844,13 +1858,22 @@ async function bsRun(){
   if (!mcp){ bsMeta.textContent = "Search reads live from Asana. Open the board inside Claude to search."; return; }
   bsMeta.textContent = `Searching Asana for “${q}”…`;
   const input = {text:q, assignee_any:gids.join(","), limit:50, sort_by:"modified_at", opt_fields:"name,notes,assignee.name,completed,completed_at,due_on,created_at,modified_at,permalink_url,projects.name"};
-  if (bsState.value === "open") input.completed = false; else if (bsState.value === "done") input.completed = true;
+  /* the period means: created in it (open tasks), completed in it (completed tasks), or either (both) */
+  const since = bsSince(), iso = since && since.toISOString(), asks = [];
+  if (bsState.value === "open"){ input.completed = false; if (iso) input.created_at_after = iso; asks.push(input); }
+  else if (bsState.value === "done"){ input.completed = true; if (iso) input.completed_at_after = iso; asks.push(input); }
+  else if (iso){ asks.push(Object.assign({}, input, {created_at_after:iso}), Object.assign({}, input, {completed:true, completed_at_after:iso})); }
+  else asks.push(input);
   let rows;
-  try { const res = await call(mcp, "search_tasks", input, false); rows = (res && res.data) || []; }
+  try {
+    const all = await Promise.all(asks.map(a => call(mcp, "search_tasks", a, false)));
+    const seen = new Map(); all.forEach(res => ((res && res.data) || []).forEach(t => seen.set(t.gid, t)));
+    rows = [...seen.values()].sort((a, b) => String(b.modified_at || "").localeCompare(String(a.modified_at || "")));
+  }
   catch(err){ if (seq === bsSeq) bsMeta.textContent = "Asana did not answer the search" + (err && err.message ? `: ${err.message}` : "") + ". Try again."; return; }
   if (seq !== bsSeq) return;   /* a newer search started while this one ran */
-  const scope = person ? person.name : "the team";
-  bsMeta.textContent = rows.length ? `${rows.length}${rows.length === 50 ? "+" : ""} task${rows.length === 1 ? "" : "s"} for ${scope} match “${q}”${rows.length === 50 ? " (showing the 50 most recently changed)" : ""}.` : `No ${bsState.value === "open" ? "open " : bsState.value === "done" ? "completed " : ""}task for ${scope} mentions “${q}”.`;
+  const scope = (person ? person.name : "the team") + (since ? " " + bsWhen.options[bsWhen.selectedIndex].text.toLowerCase().replace(/^past/, "in the past") : "");
+  bsMeta.textContent = rows.length ? `${rows.length}${rows.length >= 50 ? "+" : ""} task${rows.length === 1 ? "" : "s"} for ${scope} match “${q}”${rows.length >= 50 ? " (showing the most recently changed)" : ""}.` : `No ${bsState.value === "open" ? "open " : bsState.value === "done" ? "completed " : ""}task for ${scope} mentions “${q}”.`;
   rows.forEach(t => {
     const li = bsEl("li", "bs-hit" + (t.completed ? " done" : ""));
     const head = bsEl("div", "bs-head");
@@ -1871,6 +1894,7 @@ const bsKick = () => { clearTimeout(bsTimer); bsTimer = setTimeout(bsRun, 400); 
 bsQ.addEventListener("input", bsKick);
 bsQ.addEventListener("keydown", e => { if (e.key === "Escape"){ bsQ.value = ""; bsRun(); } if (e.key === "Enter"){ clearTimeout(bsTimer); bsRun(); } });
 bsWho.addEventListener("change", bsRun);
+bsWhen.addEventListener("change", () => { try { localStorage.setItem("settlers-bs-when", bsWhen.value); } catch(e){} bsRun(); });
 bsState.addEventListener("change", () => { try { localStorage.setItem("settlers-bs-state", bsState.value); } catch(e){} bsRun(); });
 
 /* boot: paint last board instantly, then fetch */
