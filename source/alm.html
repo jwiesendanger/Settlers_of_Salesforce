@@ -1,0 +1,56 @@
+  <section id="tab-almanac" class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-almanac" hidden>
+    <div class="alm">
+      <div class="alm-head">
+        <div>
+          <h2>The Almanac</h2>
+          <p>A scratch calendar for any stretch of days. Set when it starts and ends, add items, color them, and save.</p>
+        </div>
+        <div class="alm-pick">
+          <label class="alm-lab" for="alm-which">Almanac</label>
+          <select id="alm-which" aria-label="Which almanac"></select>
+          <button type="button" id="alm-new" class="alm-btn ghost">New</button>
+          <button type="button" id="alm-del" class="alm-btn ghost danger">Delete</button>
+        </div>
+      </div>
+
+      <div class="alm-bar">
+        <label class="alm-field grow"><span>Title</span><input id="alm-title" type="text" maxlength="80" placeholder="e.g. Ed Cloud 2 cutover"></label>
+        <label class="alm-field"><span>Starts</span><input id="alm-start" type="date"></label>
+        <label class="alm-field"><span>Ends</span><input id="alm-end" type="date"></label>
+        <div class="alm-save">
+          <span id="alm-status" class="alm-status" aria-live="polite"></span>
+          <button type="button" id="alm-save" class="alm-btn">Save</button>
+        </div>
+      </div>
+
+      <div class="alm-main">
+        <div class="alm-cal-wrap">
+          <div class="alm-dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div class="alm-cal" id="alm-cal" role="grid" aria-label="Calendar"></div>
+        </div>
+
+        <aside class="alm-side">
+          <form class="alm-form" id="alm-form" autocomplete="off">
+            <h3 id="alm-form-h">Add an item</h3>
+            <label class="alm-field"><span>Item</span><input id="alm-i-title" type="text" maxlength="120" required placeholder="What happens"></label>
+            <div class="alm-two">
+              <label class="alm-field"><span>From</span><input id="alm-i-start" type="date" required></label>
+              <label class="alm-field"><span>To</span><input id="alm-i-end" type="date"></label>
+            </div>
+            <fieldset class="alm-colors"><legend>Color</legend><div id="alm-swatches"></div></fieldset>
+            <label class="alm-field"><span>Note <em>(optional)</em></span><textarea id="alm-i-note" rows="2" maxlength="500"></textarea></label>
+            <div class="alm-acts">
+              <button type="submit" id="alm-i-go" class="alm-btn">Add item</button>
+              <button type="button" id="alm-i-cancel" class="alm-btn ghost" hidden>Cancel</button>
+              <button type="button" id="alm-i-del" class="alm-btn ghost danger" hidden>Remove</button>
+            </div>
+            <p class="alm-tip">Click a day to start an item there. Click an item to change it.</p>
+          </form>
+          <div class="alm-list-wrap">
+            <h3>Items <span id="alm-count"></span></h3>
+            <ol class="alm-list" id="alm-list"></ol>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
