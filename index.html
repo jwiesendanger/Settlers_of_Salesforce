@@ -34,6 +34,26 @@ button:hover{background:#fff4d6}
 button:focus-visible,a:focus-visible,.legend-item:focus-visible{outline:3px solid var(--brick-hi);outline-offset:2px}
 button[disabled]{opacity:.6;cursor:progress}
 .legend{display:flex;flex-wrap:wrap;gap:8px}
+.bsearch{background:var(--panel);border:1px solid var(--panel-line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.bs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bs-box{flex:1 1 320px;display:flex;align-items:center;gap:8px;background:var(--parch);border:2px solid var(--frame);border-radius:999px;padding:2px 14px;min-width:0}
+.bs-box:focus-within{box-shadow:0 0 0 3px rgba(232,214,164,.35)}
+.bs-box svg{width:18px;height:18px;flex:none;fill:none;stroke:#6b5330;stroke-width:2.2;stroke-linecap:round}
+.bs-box input{flex:1;min-width:0;border:none;background:transparent;font:inherit;font-size:16px;color:var(--parch-ink);padding:8px 0;outline:none}
+.bs-row select{font:inherit;font-size:15px;color:var(--parch-ink);background:var(--parch);border:2px solid var(--frame);border-radius:8px;padding:7px 9px;min-height:40px;max-width:100%}
+.bs-meta{font-size:13.5px;color:var(--muted)}
+.bs-meta:empty,.bs-hits:empty{display:none}
+.bs-hits{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:460px;overflow-y:auto}
+.bs-hit{background:rgba(0,0,0,.18);border:1px solid var(--panel-line);border-left:4px solid var(--brick);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.bs-hit.done{border-left-color:var(--gold)}
+.bs-head{display:flex;align-items:flex-start;gap:10px}
+.bs-name{flex:1;min-width:0;color:var(--ink);font-weight:700;font-size:15px;text-decoration:none;overflow-wrap:anywhere}
+.bs-name:hover{text-decoration:underline}
+.bs-hit.done .bs-name{color:var(--gold-hi)}
+.bs-cmt{flex:none;font-size:12.5px;padding:3px 10px}
+.bs-sub{font-size:12.5px;color:var(--muted)}
+.bs-snip{font-size:13.5px;line-height:1.45;color:#cfdbe4}
+.bs-hit mark{background:var(--gold);color:#2b1d08;border-radius:2px;padding:0 2px}
 .legend-item{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.22);border:1px solid var(--panel-line);border-radius:999px;padding:5px 12px 5px 6px;cursor:pointer;color:var(--ink);font:inherit;font-size:13.5px;letter-spacing:0}
 .legend-item[aria-pressed="false"]{opacity:.45}
 .legend-item b{font-family:var(--f-label);letter-spacing:.05em;font-size:14px}
@@ -766,6 +786,17 @@ body{margin:0}
   </nav>
 
   <div id="tab-board" class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-board">
+
+  <section class="bsearch" role="search" aria-label="Search the team's Asana tasks">
+    <div class="bs-row">
+      <label class="bs-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+        <input type="search" id="bs-q" placeholder="Search work items: words in the task name or description" autocomplete="off" spellcheck="false" aria-label="Search text"></label>
+      <select id="bs-who" aria-label="Whose tasks"><option value="">All team members</option></select>
+      <select id="bs-state" aria-label="Task status"><option value="open">Open</option><option value="done">Completed</option><option value="all">Open and completed</option></select>
+    </div>
+    <div class="bs-meta" id="bs-meta" aria-live="polite"></div>
+    <ol class="bs-hits" id="bs-hits"></ol>
+  </section>
 
   <div class="legend" role="group" aria-label="Show or hide resource types">
     <button class="legend-item" id="lg-brick" data-cat="brick" aria-pressed="true" type="button"><span class="chip brick"></span><b>Brick</b> open, created or due within 3 business days <span class="n" id="n-brick">–</span></button>
@@ -2008,6 +2039,76 @@ async function load(fresh){
   } finally { loading = false; btn.disabled = false; }
 }
 $("refresh").addEventListener("click", () => load(true));
+
+/* ---------- search: live Asana search across task names and descriptions ---------- */
+const bsQ = $("bs-q"), bsWho = $("bs-who"), bsState = $("bs-state"), bsMeta = $("bs-meta"), bsHits = $("bs-hits");
+let bsSeq = 0, bsTimer = 0;
+const bsEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+try { bsState.value = localStorage.getItem("settlers-bs-state") || "open"; } catch(e){}
+function fillWho(){
+  const keep = bsWho.value;
+  const people = state.people.slice().sort((a, b) => a.name.localeCompare(b.name));
+  bsWho.textContent = "";
+  const all = document.createElement("option"); all.value = ""; all.textContent = `All team members (${people.length})`; bsWho.appendChild(all);
+  people.forEach(p => { const o = document.createElement("option"); o.value = p.key; o.textContent = p.name; bsWho.appendChild(o); });
+  if ([...bsWho.options].some(o => o.value === keep)) bsWho.value = keep;
+}
+window.__board.listeners.push(fillWho);
+const bsEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function bsMark(el, text, q){
+  const parts = String(text).split(new RegExp(`(${q.split(/\s+/).filter(Boolean).map(bsEsc).join("|")})`, "gi"));
+  parts.forEach((p, k) => el.appendChild(k % 2 ? Object.assign(document.createElement("mark"), {textContent:p}) : document.createTextNode(p)));
+}
+function bsSnippet(notes, q){
+  const text = String(notes || "").replace(/https?:\/\/\S+/g, "‹link›").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  const words = q.split(/\s+/).filter(Boolean), low = text.toLowerCase();
+  let at = -1; for (const w of words){ at = low.indexOf(w.toLowerCase()); if (at >= 0) break; }
+  if (at < 0) return text.length > 160 ? text.slice(0, 158) + "…" : text;
+  let st = at, en = at; 
+  for (let k = 0; k < 10 && st > 0; k++){ const j = text.lastIndexOf(" ", st - 2); st = j < 0 ? 0 : j + 1; if (j < 0) break; }
+  for (let k = 0; k < 12 && en < text.length; k++){ const j = text.indexOf(" ", en + 1); en = j < 0 ? text.length : j; if (j < 0) break; }
+  return (st > 0 ? "…" : "") + text.slice(st, en) + (en < text.length ? "…" : "");
+}
+async function bsRun(){
+  const q = bsQ.value.trim(), seq = ++bsSeq;
+  bsHits.textContent = "";
+  if (q.length < 2){ bsMeta.textContent = q ? "Type at least two letters." : ""; return; }
+  const who = bsWho.value, person = who ? state.people.find(p => p.key === who) : null;
+  const gids = person ? person.gids : state.people.flatMap(p => p.gids);
+  if (!gids.length){ bsMeta.textContent = "Load the board first, so the search knows the team."; return; }
+  const mcp = (window.claude && window.claude.use) ? await window.claude.use("mcp") : null;
+  if (!mcp){ bsMeta.textContent = "Search reads live from Asana. Open the board inside Claude to search."; return; }
+  bsMeta.textContent = `Searching Asana for “${q}”…`;
+  const input = {text:q, assignee_any:gids.join(","), limit:50, sort_by:"modified_at", opt_fields:"name,notes,assignee.name,completed,completed_at,due_on,created_at,modified_at,permalink_url,projects.name"};
+  if (bsState.value === "open") input.completed = false; else if (bsState.value === "done") input.completed = true;
+  let rows;
+  try { const res = await call(mcp, "search_tasks", input, false); rows = (res && res.data) || []; }
+  catch(err){ if (seq === bsSeq) bsMeta.textContent = "Asana did not answer the search" + (err && err.message ? `: ${err.message}` : "") + ". Try again."; return; }
+  if (seq !== bsSeq) return;   /* a newer search started while this one ran */
+  const scope = person ? person.name : "the team";
+  bsMeta.textContent = rows.length ? `${rows.length}${rows.length === 50 ? "+" : ""} task${rows.length === 1 ? "" : "s"} for ${scope} match “${q}”${rows.length === 50 ? " (showing the 50 most recently changed)" : ""}.` : `No ${bsState.value === "open" ? "open " : bsState.value === "done" ? "completed " : ""}task for ${scope} mentions “${q}”.`;
+  rows.forEach(t => {
+    const li = bsEl("li", "bs-hit" + (t.completed ? " done" : ""));
+    const head = bsEl("div", "bs-head");
+    const title = bsEl("a", "bs-name"); title.href = t.permalink_url || "#"; title.target = "_blank"; title.rel = "noopener"; bsMark(title, t.name || "(untitled task)", q);
+    head.appendChild(title);
+    const cbtn = bsEl("button", "bs-cmt", "Comment"); cbtn.type = "button";
+    cbtn.addEventListener("click", () => openComposer({gid:t.gid, name:t.name, url:t.permalink_url, meta:[t.assignee && t.assignee.name, t.due_on ? fmtDue(t.due_on) : null].filter(Boolean).join(" · ")}, cbtn));
+    head.appendChild(cbtn);
+    li.appendChild(head);
+    const meta = [t.assignee ? t.assignee.name : "Unassigned", t.completed ? "completed " + (t.completed_at ? fmtCreated(t.completed_at).replace("created ", "") : "") : fmtDue(t.due_on), (t.projects || []).map(x => x.name).filter(Boolean).join(", ")].filter(Boolean);
+    li.appendChild(bsEl("div", "bs-sub", meta.join(" · ")));
+    const sn = bsSnippet(t.notes, q);
+    if (sn){ const d = bsEl("div", "bs-snip"); bsMark(d, sn, q); li.appendChild(d); }
+    bsHits.appendChild(li);
+  });
+}
+const bsKick = () => { clearTimeout(bsTimer); bsTimer = setTimeout(bsRun, 400); };
+bsQ.addEventListener("input", bsKick);
+bsQ.addEventListener("keydown", e => { if (e.key === "Escape"){ bsQ.value = ""; bsRun(); } if (e.key === "Enter"){ clearTimeout(bsTimer); bsRun(); } });
+bsWho.addEventListener("change", bsRun);
+bsState.addEventListener("change", () => { try { localStorage.setItem("settlers-bs-state", bsState.value); } catch(e){} bsRun(); });
 
 /* boot: paint last board instantly, then fetch */
 if (cached && cached.users && cached.tasks) { applyRaw(cached); setStatus("Showing last board · " + stamp()); }
