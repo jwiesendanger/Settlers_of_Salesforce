@@ -45,6 +45,9 @@ button[disabled]{opacity:.6;cursor:progress}
 .bs-name:hover{text-decoration:underline}
 .bs-hit.done .bs-name{color:var(--gold-hi)}
 .bs-cmt{flex:none;font-size:12.5px;padding:3px 10px}
+.bs-copy{background:transparent;color:var(--ink);border-color:var(--panel-line)}
+.bs-copy:hover{background:rgba(255,255,255,.08)}
+.bs-copy.ok{background:var(--gold);color:#2b1d08;border-color:var(--gold)}
 .bs-sub{font-size:12.5px;color:var(--muted)}
 .bs-snip{font-size:13.5px;line-height:1.45;color:#cfdbe4}
 .bs-hit mark{background:var(--gold);color:#2b1d08;border-radius:2px;padding:0 2px}
@@ -1881,6 +1884,10 @@ async function bsRun(){
     head.appendChild(title);
     const cbtn = bsEl("button", "bs-cmt", "Comment"); cbtn.type = "button";
     cbtn.addEventListener("click", () => openComposer({gid:t.gid, name:t.name, url:t.permalink_url, meta:[t.assignee && t.assignee.name, t.due_on ? fmtDue(t.due_on) : null].filter(Boolean).join(" · ")}, cbtn));
+    const lbtn = bsEl("button", "bs-cmt bs-copy", "Copy link"); lbtn.type = "button";
+    lbtn.title = "Copy the task name and its Asana link";
+    lbtn.addEventListener("click", () => bsCopy(t, lbtn));
+    head.appendChild(lbtn);
     head.appendChild(cbtn);
     li.appendChild(head);
     const meta = [t.assignee ? t.assignee.name : "Unassigned", t.completed ? "completed " + (t.completed_at ? fmtCreated(t.completed_at).replace("created ", "") : "") : fmtDue(t.due_on), (t.projects || []).map(x => x.name).filter(Boolean).join(", ")].filter(Boolean);
@@ -1889,6 +1896,26 @@ async function bsRun(){
     if (sn){ const d = bsEl("div", "bs-snip"); bsMark(d, sn, q); li.appendChild(d); }
     bsHits.appendChild(li);
   });
+}
+/* copies the name and the link: as a clickable link where the app pastes formatted text, as two lines where it does not */
+async function bsCopy(t, btn){
+  const name = t.name || "(untitled task)", url = t.permalink_url || "";
+  const plain = url ? `${name}\n${url}` : name;
+  const html = url ? `<a href="${url.replace(/"/g, "&quot;")}">${name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</a>` : name;
+  let ok = false;
+  try {
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+      await navigator.clipboard.write([new ClipboardItem({"text/plain": new Blob([plain], {type:"text/plain"}), "text/html": new Blob([html], {type:"text/html"})})]);
+      ok = true;
+    }
+  } catch(e){}
+  if (!ok){ try { await navigator.clipboard.writeText(plain); ok = true; } catch(e){} }
+  if (!ok){
+    const ta = document.createElement("textarea"); ta.value = plain; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); try { ok = document.execCommand("copy"); } catch(e){} ta.remove();
+  }
+  const was = "Copy link"; btn.textContent = ok ? "Copied" : "Copy failed"; btn.classList.toggle("ok", ok);
+  setTimeout(() => { btn.textContent = was; btn.classList.remove("ok"); }, 1600);
 }
 const bsKick = () => { clearTimeout(bsTimer); bsTimer = setTimeout(bsRun, 400); };
 bsQ.addEventListener("input", bsKick);
