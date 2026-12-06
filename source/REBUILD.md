@@ -15,6 +15,7 @@
 | `splice_ath.py` | Puts the three Athenaeum files into `ops-catan.html`. Run it after changing any of them, then run `build_standalone.py`. |
 | `alm.js`, `alm.css`, `alm.html` | The Almanac tab (scratch calendars saved in the page's database, collection `almanac`). |
 | `splice_alm.py` | Puts the three Almanac files into `ops-catan.html`. Run it after changing any of them, then run `build_standalone.py`. |
+| `exp.js`, `exp.css`, `splice_exp.py` | The Export tab images button (html2canvas + JSZip from cdnjs). Run `splice_exp.py` after changing them. |
 | `standalone_shim.js` | Asana bridge for the GitHub version (personal access token, ledger-project storage). |
 | `standalone_connect.html` | The "Connect to Asana" dialog for the GitHub version. |
 | `build_standalone.py` | Turns `ops-catan.html` into the GitHub version. |
