@@ -1,0 +1,26 @@
+/* ---------- Insights ---------- */
+.ins-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px dashed var(--panel-line);padding-top:8px}
+.ins-lab{font-family:var(--f-label);font-weight:700;letter-spacing:.05em;color:var(--frame);font-size:13.5px}
+.ins-btn{font-size:13.5px;padding:6px 14px;min-height:36px;border-radius:999px;background:var(--parch);color:var(--parch-ink);border:2px solid var(--frame)}
+.ins-btn[data-lens="risks"]{border-color:var(--brick-hi)}
+.ins-btn[data-lens="pain"]{border-color:var(--ore-hi)}
+.ins-btn:hover{background:#fff4d6}
+.ins-back{position:fixed;inset:0;z-index:90;background:rgba(4,16,26,.66);display:flex;align-items:center;justify-content:center;padding:16px}
+.ins-back[hidden]{display:none}
+.ins-card{width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--parch);color:var(--parch-ink);border:3px solid var(--frame);border-radius:14px;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px}
+.ins-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ins-eyebrow{font-family:var(--f-label);font-size:12.5px;letter-spacing:.06em;color:#7a5a2c}
+.ins-head h3{margin:2px 0 0;font-family:var(--f-display);font-weight:800;font-size:22px;line-height:1.15}
+.ins-x{background:transparent;border:1.5px solid #b89a63;color:var(--parch-ink);font-size:20px;line-height:1;padding:3px 10px}
+.ins-headline{margin:0;font-weight:700;font-size:16px}
+.ins-report{margin:0;font-size:15px;line-height:1.55}
+.ins-card h4{margin:4px 0 0;font-family:var(--f-label);letter-spacing:.06em;font-size:13.5px;color:#8a5a22}
+.ins-items{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ins-link{color:#7a3c12;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.ins-link:hover{color:#a8323e}
+.ins-who{color:#6b5330;font-size:13px}
+.ins-why{color:#4a3a22;font-size:13.5px}
+.ins-wait{margin:0;font-style:italic;color:#6b5330}
+.ins-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d8c592;padding-top:8px;font-size:12.5px;color:#6b5330}
+.ins-again{font-size:13px;padding:5px 12px;background:var(--gold);color:#2b1d08;border:2px solid var(--frame)}
+/* ---------- /Insights ---------- */
